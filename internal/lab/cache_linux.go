@@ -17,3 +17,10 @@ func esquecerCache(caminho string) {
 	defer f.Close()
 	_ = unix.Fadvise(int(f.Fd()), 0, 0, unix.FADV_DONTNEED)
 }
+
+// esquecerTrecho tira só um trecho do cache, para reler do disco.
+func esquecerTrecho(f any, off, n int64) {
+	if of, ok := f.(*os.File); ok {
+		_ = unix.Fadvise(int(of.Fd()), off, n, unix.FADV_DONTNEED)
+	}
+}
