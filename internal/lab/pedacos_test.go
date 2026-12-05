@@ -58,13 +58,14 @@ func TestBaixarPorPedacosRefazSoOQueEstragou(t *testing.T) {
 // leitorInstavel devolve bytes trocados na primeira leitura de cada trecho,
 // como a ponte USB do Backup 0.
 type leitorInstavel struct {
-	dados []byte
-	lidos map[int64]bool
+	dados      []byte
+	lidos      map[int64]bool
+	sempreRuim int64
 }
 
 func (l *leitorInstavel) ReadAt(b []byte, off int64) (int, error) {
 	n := copy(b, l.dados[off:])
-	if !l.lidos[off] {
+	if off == l.sempreRuim || !l.lidos[off] {
 		l.lidos[off] = true
 		b[0] ^= 0xff
 	}
@@ -82,7 +83,7 @@ func TestConferirPedacosReleLeituraInstavel(t *testing.T) {
 	}
 	total := sha256.Sum256(dados)
 	a := &Atualizador{baixando: map[string]*andamento{}}
-	l := &leitorInstavel{dados: dados, lidos: map[int64]bool{}}
+	l := &leitorInstavel{dados: dados, lidos: map[int64]bool{}, sempreRuim: -1}
 	ruins, soma, err := a.conferirPedacos(context.Background(), l, "x", int64(len(dados)), tam, hashes)
 	if err != nil {
 		t.Fatal(err)
@@ -92,5 +93,25 @@ func TestConferirPedacosReleLeituraInstavel(t *testing.T) {
 	}
 	if soma != hex.EncodeToString(total[:]) {
 		t.Fatal("SHA-256 final diferente com releitura")
+	}
+}
+
+func TestConferirPedacosMantemPedacoSempreRuim(t *testing.T) {
+	const tam = 1 << 12
+	dados := make([]byte, 3*tam)
+	_, _ = rand.Read(dados)
+	var hashes []string
+	for i := 0; i < len(dados); i += tam {
+		h := sha1.Sum(dados[i : i+tam])
+		hashes = append(hashes, hex.EncodeToString(h[:]))
+	}
+	a := &Atualizador{baixando: map[string]*andamento{}}
+	l := &leitorInstavel{dados: dados, lidos: map[int64]bool{}, sempreRuim: tam}
+	ruins, _, err := a.conferirPedacos(context.Background(), l, "x", int64(len(dados)), tam, hashes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ruins) != 1 || ruins[0] != 1 {
+		t.Fatalf("esperava só o pedaço 1 ruim, veio %v", ruins)
 	}
 }

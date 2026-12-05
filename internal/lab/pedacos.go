@@ -114,8 +114,20 @@ func lerPedaco(f leitorAt, buf []byte, off int64, hash string) int {
 		if strings.EqualFold(hex.EncodeToString(h[:]), esperado) {
 			return t + 1
 		}
+		if tudoZero(buf) {
+			return -1 // pedaço ausente, não leitura instável
+		}
 	}
 	return -1
+}
+
+func tudoZero(b []byte) bool {
+	for _, c := range b {
+		if c != 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // baixarTrechos junta pedaços ruins seguidos num só pedido HTTP com faixa
