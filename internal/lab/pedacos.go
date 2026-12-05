@@ -53,29 +53,37 @@ func (a *Atualizador) baixarPorPedacos(ctx context.Context, url, parcial, nome s
 	return errors.New("pedaços continuam corrompidos depois de 5 rodadas; verificar o disco")
 }
 
+// releituras é quantas vezes um pedaço que não bate é lido de novo, direto
+// do disco, antes de ir para a fila de download. Ponte USB instável devolve
+// bytes errados numa leitura e certos na seguinte; sem reler, cada rodada
+// acha dezenas de pedaços "ruins" diferentes e o download nunca termina.
+const releituras = 3
+
+type leitorAt interface {
+	ReadAt([]byte, int64) (int, error)
+}
+
 // conferirPedacos lê o arquivo em ordem, devolve os pedaços que não batem
 // e o SHA-256 do arquivo inteiro, calculado na mesma leitura.
-func (a *Atualizador) conferirPedacos(ctx context.Context, f *os.File, nome string, total, tam int64, hashes []string) ([]int, string, error) {
+func (a *Atualizador) conferirPedacos(ctx context.Context, f leitorAt, nome string, total, tam int64, hashes []string) ([]int, string, error) {
 	todo := sha256.New()
 	buf := make([]byte, tam)
 	var ruins []int
+	relidos := 0
 	ultimo := time.Now()
 	for i := range hashes {
 		if ctx.Err() != nil {
 			return nil, "", ctx.Err()
 		}
 		n := min(tam, total-int64(i)*tam)
-		if _, err := f.ReadAt(buf[:n], int64(i)*tam); err != nil && !errors.Is(err, io.EOF) {
-			// Erro de leitura no disco: o pedaço é refeito.
+		leituras := lerPedaco(f, buf[:n], int64(i)*tam, hashes[i])
+		switch {
+		case leituras < 0:
 			ruins = append(ruins, i)
-			todo.Write(make([]byte, n))
-			continue
+		case leituras > 1:
+			relidos++
 		}
 		todo.Write(buf[:n])
-		h := sha1.Sum(buf[:n])
-		if !strings.EqualFold(hex.EncodeToString(h[:]), strings.TrimSpace(hashes[i])) {
-			ruins = append(ruins, i)
-		}
 		if time.Since(ultimo) > 2*time.Second {
 			pct := (i + 1) * 100 / len(hashes)
 			a.mu.Lock()
@@ -84,7 +92,30 @@ func (a *Atualizador) conferirPedacos(ctx context.Context, f *os.File, nome stri
 			ultimo = time.Now()
 		}
 	}
+	if relidos > 0 {
+		log.Printf("atualização: %s: %d pedaços só bateram na releitura; leitura do disco instável", nome, relidos)
+	}
 	return ruins, hex.EncodeToString(todo.Sum(nil)), nil
+}
+
+// lerPedaco devolve em quantas leituras o pedaço bateu com o resumo, ou -1
+// se não bateu em nenhuma. Antes de reler, tira o trecho do cache.
+func lerPedaco(f leitorAt, buf []byte, off int64, hash string) int {
+	esperado := strings.TrimSpace(hash)
+	for t := 0; t <= releituras; t++ {
+		if t > 0 {
+			esquecerTrecho(f, off, int64(len(buf)))
+		}
+		if _, err := f.ReadAt(buf, off); err != nil && !errors.Is(err, io.EOF) {
+			clear(buf)
+			continue
+		}
+		h := sha1.Sum(buf)
+		if strings.EqualFold(hex.EncodeToString(h[:]), esperado) {
+			return t + 1
+		}
+	}
+	return -1
 }
 
 // baixarTrechos junta pedaços ruins seguidos num só pedido HTTP com faixa
