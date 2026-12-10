@@ -76,6 +76,11 @@ func (s *Servidor) Rotas() http.Handler {
 	})
 	m.HandleFunc("GET /jellyfin", s.redirecionarJellyfin)
 	m.HandleFunc("GET /jellyfin/", s.redirecionarJellyfin)
+	m.HandleFunc("GET /tv", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/tv/", http.StatusMovedPermanently)
+	})
+	m.HandleFunc("GET /tv/{$}", s.arquivoWeb("tv/index.html"))
+	m.HandleFunc("GET /tv/programacao.json", s.tvProgramacao)
 	s.catalogo.Registrar(m)
 	return s.filtro(s.registro(m))
 }

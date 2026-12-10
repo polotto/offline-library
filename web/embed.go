@@ -3,5 +3,5 @@ package web
 
 import "embed"
 
-//go:embed portal mapas catalogo wiki
+//go:embed portal mapas catalogo wiki tv
 var Arquivos embed.FS
