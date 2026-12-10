@@ -27,6 +27,10 @@ type Config struct {
 	// PortasAntigas redireciona portas de instalações anteriores para um
 	// caminho, por exemplo {"8088": "/wiki/"}, para manter favoritos.
 	PortasAntigas map[string]string `json:"portas_antigas"`
+	// PortaHTTPS, se maior que zero, atende HTTPS com certificado próprio só
+	// para mandar de volta ao HTTP. Links compartilhados que viram https://
+	// (WhatsApp, iPhone) passam a abrir, com um aviso de certificado.
+	PortaHTTPS int `json:"porta_https"`
 	// PastaTrabalho recebe os arquivos grandes e temporários da busca de
 	// endereços. Num disco USB instável, use uma pasta do disco interno.
 	PastaTrabalho string `json:"pasta_trabalho"`
