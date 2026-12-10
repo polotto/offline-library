@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TV agora</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f0e8;color:#22332c;font:16px/1.5 system-ui,sans-serif}main{max-width:900px;margin:auto;padding:40px 20px}
+a{color:#236645}h1{font:clamp(32px,6vw,48px)/1.15 Georgia,serif;margin:10px 0}h2{font:26px Georgia,serif;margin:36px 0 10px;padding-bottom:6px;border-bottom:2px solid}
+.c0{color:#8d251d}.c1{color:#6d4a0c}.c2{color:#3d4a42}
+.barra{display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:#526057;font-size:14px}select,button{font:inherit;padding:4px 10px;border:1px solid #cbd3c5;border-radius:6px;background:#fffdf7}
+.p{background:#fffdf7;border:1px solid #cbd3c5;border-radius:8px;padding:12px 16px;margin:0 0 10px}.p.no-ar{border-left:5px solid #236645}
+.topo{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline}.h{font-variant-numeric:tabular-nums;color:#526057}.ch{font-size:13px;background:#eef1e9;border-radius:4px;padding:1px 8px}.ar{font-size:12px;color:#fff;background:#236645;border-radius:4px;padding:1px 6px}
+.t{font-weight:650;font-size:18px}.g{color:#526057;font-size:14px}.s{margin:6px 0 0;color:#3d4a42;font-size:14px}
+.aviso{background:#f6e1de;color:#8d251d;border-radius:8px;padding:16px}.vazio{color:#526057;font-style:italic}
+</style>
+<main>
+<a href="/">← Biblioteca da casa</a>
+<h1>TV agora</h1>
+<div class="barra"><label>Janela <select id="horas"><option value="1">1 hora</option><option value="3" selected>3 horas</option><option value="6">6 horas</option><option value="12">12 horas</option></select></label><button id="atualizar">Atualizar</button><span id="info">Buscando programação...</span></div>
+<div id="lista"></div>
+</main>
+<script>
+const NOMES=["Filmes de terror","True crime","Outros"];
+const hm=d=>new Date(d).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+async function carregar(){
+  const info=document.getElementById("info"),lista=document.getElementById("lista");
+  info.textContent="Buscando programação...";
+  try{
+    const r=await fetch("programacao.json?horas="+document.getElementById("horas").value,{cache:"no-store"});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.erro||"Falha");
+    const agora=new Date(d.agora);let html="";
+    for(let c=0;c<3;c++){
+      const ps=d.programas.filter(p=>p.categoria===c);
+      html+=`<h2 class="c${c}">${NOMES[c]} (${ps.length})</h2>`;
+      if(!ps.length)html+=`<p class="vazio">Nada nesta janela.</p>`;
+      for(const p of ps){const noar=new Date(p.inicio)<=agora;
+        html+=`<div class="p ${noar?"no-ar":""}"><div class="topo"><span class="h">${hm(p.inicio)}–${hm(p.fim)}</span><span class="ch">${esc(p.canal)}</span>${noar?'<span class="ar">no ar</span>':""}</div><div class="t">${esc(p.titulo)}</div>${p.genero?`<div class="g">${esc(p.genero)}</div>`:""}${p.sinopse?`<p class="s">${esc(p.sinopse)}</p>`:""}</div>`;}
+    }
+    lista.innerHTML=html;info.textContent="Atualizado às "+hm(agora)+". Fonte: mi.tv.";
+  }catch(e){
+    lista.innerHTML=`<p class="aviso">Sem internet: não foi possível buscar a programação. Esta página precisa de internet para funcionar.</p>`;info.textContent="";
+  }
+}
+document.getElementById("atualizar").onclick=carregar;document.getElementById("horas").onchange=carregar;carregar();
+</script>
