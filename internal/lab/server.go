@@ -229,6 +229,7 @@ func (s *Servidor) Iniciar(ctx context.Context) error {
 	go s.kiwix.Rodar(ctx)
 	go s.vigiarColecoes(ctx)
 	s.redirecionarPortasAntigas(ctx)
+	s.redirecionarHTTPS(ctx)
 	go s.rotas.Rodar(ctx)
 	if s.cfg.Atualizar {
 		go s.atualizador.Rodar(ctx)
